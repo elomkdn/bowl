@@ -4,11 +4,15 @@
 The QML side calls it through Plasma's executable data engine:
   usage                                 print quotas, token stats and recent projects as JSON
   refresh [--force]                     refresh Claude's quota from Anthropic's usage endpoint
+  refresh-codex [--force]               read the signed-in Codex account's rate limits
   terminal AGENT FOLDER SESSION NOTICE  open the agent in a terminal; failures go to stderr
                                         as a code (agent, folder, terminal, invalid)
   run LAUNCH                            what that terminal runs
 """
+import asyncio
+import fcntl
 import json
+import math
 import os
 import re
 import shutil
@@ -19,14 +23,18 @@ import sys
 import tempfile
 import time
 import urllib.request
+import profiles
 from datetime import date, datetime, timedelta
 from itertools import islice
 from pathlib import Path
 
 HOME = Path.home()
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "bowl"
+BASE_CACHE = CACHE
+PROFILE_ARGS = []
 USAGE = CACHE / "usage.json"        # Claude quota
 CODEX_STATE = CACHE / "codex.json"  # Codex plan
+CODEX_QUOTA = CACHE / "codex-quota.json"
 TOKENS = CACHE / "tokens.json"
 CLAUDE_HOME = Path(os.environ.get("CLAUDE_CONFIG_DIR", HOME / ".claude"))
 CLAUDE_PROJECTS = CLAUDE_HOME / "projects"
@@ -77,10 +85,32 @@ def claude_env():
 def agent_bin(agent):
     return shutil.which(agent) or str(HOME / ".local/bin" / agent)
 
+def activate_profile(agent, profile):
+    """Select one CLI home and its cache for this backend process and its children."""
+    global CACHE, USAGE, CODEX_STATE, CODEX_QUOTA, TOKENS, CLAUDE_HOME, CLAUDE_PROJECTS, CODEX_SESSIONS
+    if profile == "default":
+        return
+    path = profiles.profile_dir(agent, profile)
+    if not (path / "name.json").is_file():
+        raise ValueError("invalid")
+    home = path / "home"
+    if agent == "claude":
+        os.environ["CLAUDE_CONFIG_DIR"] = str(home)
+        CLAUDE_HOME, CLAUDE_PROJECTS = home, home / "projects"
+    else:
+        os.environ["CODEX_HOME"] = str(home)
+        for key in ("CODEX_ACCESS_TOKEN", "CODEX_API_KEY", "OPENAI_API_KEY", "CHATGPT_ACCOUNT_ID"):
+            os.environ.pop(key, None)
+        CODEX_SESSIONS = home / "sessions"
+    CACHE = BASE_CACHE / "accounts" / profile
+    USAGE, CODEX_STATE, CODEX_QUOTA, TOKENS = (CACHE / filename for filename in
+        ("usage.json", "codex.json", "codex-quota.json", "tokens.json"))
+    PROFILE_ARGS[:] = ["--profile", agent, profile]
+
 
 def spawn_self(*args):
     return subprocess.Popen(
-        [sys.executable, os.path.abspath(__file__), *args],
+        [sys.executable, os.path.abspath(__file__), *PROFILE_ARGS, *args],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
     )
 
@@ -390,6 +420,92 @@ def claude_usage(cache):
 
 # ---- Codex ----------------------------------------------------------------------
 
+async def fetch_codex_quota():
+    """Ask the CLI for account limits over its stdio JSON-RPC connection."""
+    proc = await asyncio.create_subprocess_exec(
+        agent_bin("codex"), "app-server", cwd=CACHE,
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+
+    def send(message):
+        proc.stdin.write(json.dumps(message).encode() + b"\n")
+
+    async def request(request_id, method, params):
+        send({"id": request_id, "method": method, "params": params})
+        await proc.stdin.drain()
+        while line := await proc.stdout.readline():
+            reply = json.loads(line)
+            if isinstance(reply, dict) and reply.get("id") == request_id:
+                if not isinstance(reply.get("result"), dict):
+                    raise ValueError("Codex could not answer " + method)
+                return reply["result"]
+        raise ValueError("Codex closed the connection")
+
+    async def read_limits():
+        await request(1, "initialize", {"clientInfo": {"name": "bowl", "version": "1"}})
+        send({"method": "initialized", "params": {}})
+        return await request(2, "account/rateLimits/read", {})
+
+    try:
+        return await asyncio.wait_for(read_limits(), timeout=10)
+    finally:
+        if proc.returncode is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        await proc.communicate()
+
+
+def codex_account(result):
+    buckets = result.get("rateLimitsByLimitId") or {}
+    account = buckets.get("codex") if isinstance(buckets, dict) else None
+    if not isinstance(account, dict):
+        account = result.get("rateLimits")
+    return account if isinstance(account, dict) else {}
+
+
+def codex_account_windows(account):
+    windows = []
+    for key in ("primary", "secondary"):
+        w = account.get(key)
+        if not isinstance(w, dict):
+            continue
+        percent, minutes, reset = (w.get(k) for k in ("usedPercent", "windowDurationMins", "resetsAt"))
+        if (type(percent) not in (int, float) or not math.isfinite(percent)
+                or type(minutes) is not int or minutes <= 0 or type(reset) is not int or reset <= 0):
+            continue
+        windows.append({"minutes": minutes, "length": minutes * 60,
+                        "utilization": max(0, min(percent / 100, 1)), "resetsAt": reset,
+                        "status": "rejected" if percent >= 100 else "allowed"})
+    return windows
+
+
+def refresh_codex(force):
+    # The popup, the periodic timer and other widget instances share this probe.
+    with (CACHE / "codex-quota.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        quota = read_json(CODEX_QUOTA, {})
+        now = time.time()
+        if now - quota.get("lastCheck", 0) < (FORCED_REFRESH_EVERY if force else ACTIVE_REFRESH_EVERY):
+            return
+        quota["lastCheck"] = now
+        write_json(CODEX_QUOTA, quota)
+        try:
+            account = codex_account(asyncio.run(fetch_codex_quota()))
+            windows = codex_account_windows(account)
+        except (OSError, ValueError, asyncio.TimeoutError):
+            return
+        if account:
+            credits = account.get("credits") or {}
+            balance = credits.get("balance") if credits.get("hasCredits") else None
+            quota.update(credits=str(balance) if balance is not None else "", plan=account.get("planType") or "")
+            if windows:
+                quota.update(windows=windows, updatedAt=now)
+            write_json(CODEX_QUOTA, quota)
+
+
 def parse_codex_limit(message):
     """'… try again at Nov 23rd, 2026 6:38 AM.' -> timestamp, or None."""
     found = re.search(r"try again at (.+?)\.?\s*$", message or "")
@@ -502,12 +618,26 @@ def codex_usage(cache):
     if turn and turn["at"] > state.get("turnAt", ""):
         state.update(turnAt=turn["at"], limitedUntil=(turn["limited"] and turn["until"]) or 0)
         write_json(CODEX_STATE, state)
+    quota = read_json(CODEX_QUOTA, {})
+    checked = quota.get("lastCheck", 0)
+    interval = ACTIVE_REFRESH_EVERY if last_activity > checked else IDLE_REFRESH_EVERY
+    if time.time() - checked >= interval:
+        spawn_self("refresh-codex")
+    # Prefer the latest observation. A more recent local turn may already
+    # have hit a limit, or a live check may have cleared an older rejection.
+    live_at = quota.get("updatedAt", 0)
+    if quota.get("windows") and live_at >= (reset_time(newest["at"]) if newest else 0):
+        windows = quota["windows"]
     until = state.get("limitedUntil") or 0
+    if live_at > reset_time(state.get("turnAt")):
+        until = 0
     if until > time.time() and not any(w["status"] == "rejected" for w in windows):
         windows.insert(0, {"minutes": 0, "length": 0, "utilization": 1, "resetsAt": until,
                            "status": "rejected"})
     sessions = file_sessions(CODEX_SESSIONS, cache.setdefault("codex_sessions", {}), codex_session)
-    return {"plan": codex_plan(state), "windows": windows, "days": last_7_days(per_day),
+    return {"plan": quota.get("plan") or codex_plan(state), "credits": quota.get("credits", ""),
+            "updatedAt": max(live_at, reset_time(newest["at"]) if newest else 0),
+            "windows": windows, "days": last_7_days(per_day),
             "lastActivity": last_activity, "projects": recent_projects(sessions)}
 
 
@@ -515,6 +645,7 @@ def codex_usage(cache):
 
 def opencode_usage():
     per_day, cost_today, last_activity = {}, 0.0, 0
+    providers = {}
     sessions = []
     try:
         db = sqlite3.connect(f"file:{OPENCODE_DB}?mode=ro", uri=True, timeout=2)
@@ -538,6 +669,12 @@ def opencode_usage():
                 per_day[day] = per_day.get(day, 0) + count
                 if day == today:
                     cost_today += message.get("cost") or 0
+                    model = message.get("model")
+                    provider = message.get("providerID") or (model.get("providerID") if isinstance(model, dict) else "")
+                    if isinstance(provider, str) and provider:
+                        usage = providers.setdefault(provider, {"tokens": 0, "cost": 0.0})
+                        usage["tokens"] += count
+                        usage["cost"] += message.get("cost") or 0
             sessions = [(updated, folder, session) for session, folder, updated in db.execute(
                 "select id, directory, time_updated from session_v2 "
                 "where parent_id is null and time_archived is null "
@@ -547,34 +684,52 @@ def opencode_usage():
     except sqlite3.Error:
         pass
     return {"plan": "", "windows": [], "days": last_7_days(per_day),
-            "lastActivity": last_activity, "costToday": round(cost_today, 4),
+            "lastActivity": last_activity, "costToday": round(cost_today, 4), "providers": providers,
             "projects": recent_projects(sessions)}
 
 
 # ---- Usage command ----------------------------------------------------------------
 
+def account_usage(agent):
+    # Widget instances share scan offsets; each update must start from the
+    # last completed scan, including when both CLIs use the original cache.
+    with (CACHE / "tokens.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        cache = read_json(TOKENS, {})
+        collect = {"claude": claude_usage, "codex": codex_usage}[agent]
+        data = collect(cache)
+        write_json(TOKENS, cache)
+        return data
+
+
 def cmd_usage():
-    cache = read_json(TOKENS, {})
     agents = {}
     for agent in AGENTS:
-        installed = bool(shutil.which(agent))
-        data = {"installed": installed}
-        if installed:
-            try:
-                if agent == "claude":
-                    data.update(claude_usage(cache))
-                elif agent == "codex":
-                    data.update(codex_usage(cache))
-                else:
-                    data.update(opencode_usage())
-            except Exception as err:  # one broken agent must not hide the others
-                data.update(windows=[], days=[0] * 7, lastActivity=0, error=str(err))
-        agents[agent] = data
-    write_json(TOKENS, cache)
+        installed = os.access(agent_bin(agent), os.X_OK)
+        data = agents[agent] = {"installed": installed}
+        if not installed:
+            continue
+        try:
+            data.update(opencode_usage() if agent == "opencode" else account_usage(agent))
+        except Exception as err:  # one broken agent must not hide the others
+            data.update(windows=[], days=[0] * 7, lastActivity=0, error=str(err))
+        if agent == "opencode":
+            continue
+        accounts = [dict(data, id="default", label="", pending=False)]
+        for row in profiles.accounts(agent):
+            if not row["pending"]:
+                try:
+                    result = subprocess.run([sys.executable, __file__, "--profile", agent, row["id"],
+                                             "account-usage"], capture_output=True, timeout=25, check=True)
+                    row.update(json.loads(result.stdout))
+                except (ValueError, OSError, subprocess.SubprocessError):
+                    row["error"] = "unavailable"
+            accounts.append(row)
+        data["accounts"] = accounts
     print(json.dumps({"agents": agents, "now": time.time()}))
 
 
-def cmd_terminal(agent, folder, session, notice):
+def cmd_terminal(agent, folder, session, notice, login=False):
     if agent not in AGENTS or (session and not SESSION_FORMATS[agent].match(session)):
         sys.exit("invalid")
     folder = folder or str(HOME)
@@ -595,7 +750,8 @@ def cmd_terminal(agent, folder, session, notice):
     # Terminals differ in how they pass arguments on: the details travel in a file.
     fd, launch = tempfile.mkstemp(dir=CACHE, prefix="launch-")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({"agent": agent, "folder": folder, "session": session, "notice": notice}, f)
+        json.dump({"agent": agent, "folder": folder, "session": session, "notice": notice,
+                   "profile": PROFILE_ARGS[-1] if PROFILE_ARGS else "default", "login": login}, f)
     try:
         subprocess.Popen(
             [term, "-e", sys.executable, os.path.abspath(__file__), "run", launch], cwd=folder,
@@ -611,8 +767,13 @@ def cmd_run(launch):
     spec = read_json(Path(launch), {})
     Path(launch).unlink(missing_ok=True)
     agent, session = spec["agent"], spec["session"]
+    profile = spec.get("profile", "default")
+    activate_profile(agent, profile)
+    CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
     command = [agent_bin(agent)]
-    if session:
+    if spec.get("login"):
+        command += ["auth", "login"] if agent == "claude" else ["login"]
+    elif session:
         command += {"claude": ["--resume", session], "codex": ["resume", session],
                     "opencode": ["--session", session]}[agent]
     signal.signal(signal.SIGINT, lambda *_: None)  # Ctrl+C is for the agent
@@ -623,7 +784,17 @@ def cmd_run(launch):
     except OSError as err:
         print(err)
         code = 127
-    if code != 0 and time.monotonic() - started < QUICK_EXIT:
+    if spec.get("login") and code == 0:
+        if profile != "default":
+            (profiles.profile_dir(agent, profile) / "ready").touch(mode=0o600)
+        if agent == "codex":
+            CODEX_QUOTA.unlink(missing_ok=True)
+            CODEX_STATE.unlink(missing_ok=True)
+            spawn_self("refresh-codex")
+        else:
+            USAGE.unlink(missing_ok=True)
+            spawn_self("refresh")
+    if code != 0 and (spec.get("login") or time.monotonic() - started < QUICK_EXIT):
         print("\n" + spec["notice"])
         signal.signal(signal.SIGINT, signal.default_int_handler)
         try:
@@ -633,14 +804,33 @@ def cmd_run(launch):
 
 
 def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--profile"] and len(args) >= 4:
+        activate_profile(args[1], args[2])
+        args = args[3:]
     CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)  # also the Haiku request's working directory
     CACHE.chmod(0o700)
-    args = sys.argv[1:]
     command = args[0] if args else ""
     if command == "usage":
         cmd_usage()
+    elif command == "account-usage" and PROFILE_ARGS:
+        print(json.dumps(account_usage(PROFILE_ARGS[1])))
+    elif command == "account-add" and len(args) == 4 and args[1] in profiles.PROVIDERS:
+        agent, name, notice = args[1:]
+        if not os.access(agent_bin(agent), os.X_OK):
+            sys.exit("agent")
+        profile = profiles.create(agent, name)
+        activate_profile(agent, profile)
+        CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
+        cmd_terminal(agent, "", "", notice, login=True)
+    elif command == "account-login" and len(args) == 3 and args[1] in profiles.PROVIDERS:
+        cmd_terminal(args[1], "", "", args[2], login=True)
+    elif command == "account-rename" and len(args) == 4:
+        profiles.rename(*args[1:])
     elif command == "refresh":
         cmd_refresh("--force" in args)
+    elif command == "refresh-codex":
+        refresh_codex("--force" in args)
     elif command == "terminal" and len(args) == 5:
         cmd_terminal(*args[1:])
     elif command == "run" and len(args) == 2:
@@ -650,4 +840,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError) as err:
+        sys.exit(str(err))

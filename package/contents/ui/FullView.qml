@@ -115,6 +115,14 @@ ColumnLayout {
         }
     }
 
+    PC3.Label {
+        visible: (full.app.agents[full.app.agent]?.accounts || []).length > 1
+        text: full.app.current.label || i18n("Default account")
+        textFormat: Text.PlainText
+        font: Kirigami.Theme.smallFont
+        opacity: 0.7
+    }
+
     // ---- Usage of the current agent ----
     RowLayout {
         visible: full.app.hasQuota

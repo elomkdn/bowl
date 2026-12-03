@@ -19,22 +19,91 @@ msgstr "%1 tokens aujourd’hui"
 msgid "No known limit · %1"
 msgstr "Pas de quota connu · %1"
 
-#: package/contents/ui/FullView.qml:177
+#: package/contents/ui/FullView.qml:120
+#: package/contents/ui/Subscriptions.qml:73
+msgid "Default account"
+msgstr "Compte par défaut"
+
+#: package/contents/ui/FullView.qml:185
 msgid "Recent projects"
 msgstr "Projets récents"
 
-#: package/contents/ui/FullView.qml:201
+#: package/contents/ui/FullView.qml:209
 msgid "Resume the last session"
 msgstr "Reprendre la dernière session"
 
-#: package/contents/ui/FullView.qml:220 package/contents/ui/main.qml:100
+#: package/contents/ui/FullView.qml:228 package/contents/ui/main.qml:103
 msgid "Refresh usage"
 msgstr "Actualiser la conso"
 
-#: package/contents/ui/FullView.qml:229 package/contents/ui/main.qml:90
+#: package/contents/ui/FullView.qml:237 package/contents/ui/main.qml:93
 #, kde-format
 msgid "Open %1 in the home folder"
 msgstr "Ouvrir %1 dans le dossier personnel"
+
+#: package/contents/ui/PopupView.qml:20
+msgid "Agents"
+msgstr "Agents"
+
+#: package/contents/ui/PopupView.qml:21
+msgid "Subscriptions"
+msgstr "Abonnements"
+
+#: package/contents/ui/Subscriptions.qml:42
+msgid "No subscription or provider usage found."
+msgstr "Aucun abonnement ni usage fournisseur détecté."
+
+#: package/contents/ui/Subscriptions.qml:63
+msgid "Add account"
+msgstr "Ajouter un compte"
+
+#: package/contents/ui/Subscriptions.qml:88
+msgid "Rename account"
+msgstr "Renommer le compte"
+
+#: package/contents/ui/Subscriptions.qml:96
+#: package/contents/ui/Subscriptions.qml:172
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: package/contents/ui/Subscriptions.qml:106
+msgid "Awaiting sign-in"
+msgstr "En attente de connexion"
+
+#: package/contents/ui/Subscriptions.qml:108
+#, kde-format
+msgid "%1 credits"
+msgstr "%1 crédits"
+
+#: package/contents/ui/Subscriptions.qml:114
+msgid "No quota reported"
+msgstr "Quota indisponible"
+
+#: package/contents/ui/Subscriptions.qml:134
+#, kde-format
+msgid "Switch accounts at 95% usage"
+msgstr "Changer de compte à 95 % du quota"
+
+#: package/contents/ui/Subscriptions.qml:142
+msgid "Provider usage via OpenCode today"
+msgstr "Usage du jour par fournisseur dans OpenCode"
+
+#: package/contents/ui/Subscriptions.qml:150
+#, kde-format
+msgid "%1 · %2 tokens · %3 USD"
+msgstr "%1 · %2 tokens · %3 USD"
+
+#: package/contents/ui/Subscriptions.qml:165
+msgid "Account name"
+msgstr "Nom du compte"
+
+#: package/contents/ui/Subscriptions.qml:172
+msgid "Save"
+msgstr "Enregistrer"
+
+#: package/contents/ui/Subscriptions.qml:178
+msgid "Cancel"
+msgstr "Annuler"
 
 #: package/contents/ui/UsageMeter.qml:29
 #, kde-format
@@ -52,76 +121,84 @@ msgctxt "a share of the quota"
 msgid "%1%"
 msgstr "%1 %"
 
-#: package/contents/ui/main.qml:71
+#: package/contents/ui/main.qml:74
 #, kde-format
 msgid "Limit reached. %1"
 msgstr "Quota atteint. %1"
 
-#: package/contents/ui/main.qml:72
+#: package/contents/ui/main.qml:75
 #, kde-format
 msgctxt "window: share used"
 msgid "%1: %2%"
 msgstr "%1 : %2 %"
 
-#: package/contents/ui/main.qml:73 package/contents/ui/main.qml:95
+#: package/contents/ui/main.qml:76 package/contents/ui/main.qml:98
 msgid "Show usage"
 msgstr "Afficher la conso"
 
-#: package/contents/ui/main.qml:124
+#: package/contents/ui/main.qml:127
 msgid "Limit"
 msgstr "Limite"
 
-#: package/contents/ui/main.qml:125
+#: package/contents/ui/main.qml:128
 #, kde-format
 msgctxt "a number of days, short"
 msgid "%1 d"
 msgstr "%1 j"
 
-#: package/contents/ui/main.qml:126
+#: package/contents/ui/main.qml:129
 #, kde-format
 msgctxt "a number of hours, short"
 msgid "%1 h"
 msgstr "%1 h"
 
-#: package/contents/ui/main.qml:127
+#: package/contents/ui/main.qml:130
 #, kde-format
 msgctxt "a number of minutes, short"
 msgid "%1 min"
 msgstr "%1 min"
 
-#: package/contents/ui/main.qml:135
+#: package/contents/ui/main.qml:138
 msgid "Window free"
 msgstr "Fenêtre libre"
 
-#: package/contents/ui/main.qml:136
+#: package/contents/ui/main.qml:139
 #, kde-format
 msgid "Resets in %1 min"
 msgstr "Reset dans %1 min"
 
-#: package/contents/ui/main.qml:137
+#: package/contents/ui/main.qml:140
 #, kde-format
 msgid "Resets in %1 h %2"
 msgstr "Reset dans %1 h %2"
 
-#: package/contents/ui/main.qml:138
+#: package/contents/ui/main.qml:141
 #, kde-format
 msgid "Resets %1"
 msgstr "Reset %1"
 
-#: package/contents/ui/main.qml:182
+#: package/contents/ui/main.qml:217
+msgid "Sign-in failed. Press Enter to close this window."
+msgstr "Échec de la connexion. Appuie sur Entrée pour fermer cette fenêtre."
+
+#: package/contents/ui/main.qml:227
+msgid "Could not update the account. Check the name and your terminal."
+msgstr "Impossible de mettre à jour le compte. Vérifie le nom et ton terminal."
+
+#: package/contents/ui/main.qml:233
 #, kde-format
 msgid "%1 could not be found."
 msgstr "%1 est introuvable."
 
-#: package/contents/ui/main.qml:183
+#: package/contents/ui/main.qml:234
 msgid "This folder no longer exists."
 msgstr "Ce dossier n’existe plus."
 
-#: package/contents/ui/main.qml:184
+#: package/contents/ui/main.qml:235
 msgid "Could not open a terminal."
 msgstr "Impossible d’ouvrir un terminal."
 
-#: package/contents/ui/main.qml:194
+#: package/contents/ui/main.qml:245
 #, kde-format
 msgid "%1 stopped with an error. Press Enter to close this window."
 msgstr "%1 s’est arrêté sur une erreur. Appuie sur Entrée pour fermer cette fenêtre."

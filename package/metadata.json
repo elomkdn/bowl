@@ -14,6 +14,7 @@
         "Id": "com.github.elomkdn.bowl",
         "License": "GPL-3.0-or-later",
         "Name": "Bowl",
+        "Version": "1.0.0",
         "Website": "https://github.com/elomkdn/bowl"
     },
     "X-Plasma-API-Minimum-Version": "6.0"

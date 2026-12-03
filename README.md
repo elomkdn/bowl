@@ -32,6 +32,28 @@ panel, and watch its bowl empty as your subscription quota goes.
 
 In English and French.
 
+## Subscriptions and accounts
+
+Open **Subscriptions** to see the quota windows of each Claude and Codex account together.
+Codex also shows the plan and credit balance when the CLI reports them. OpenCode lists
+today's tokens and estimated cost per provider separately, since its local messages
+do not identify which subscription account was billed.
+
+**Default account** uses your existing CLI home. **Add account** opens the provider's
+own sign-in in your KDE terminal. A named account becomes selectable after sign-in
+succeeds and the widget refreshes. You can retry sign-in or rename a named account.
+Selecting an account changes the fish, the recent projects, and the account used for
+sessions opened from this widget. Other terminals and already running sessions keep
+their account.
+
+With two signed-in profiles you can enable **Switch accounts at 95% usage**. When a
+current quota window reaches 95%, Bowl selects an account whose measured windows are
+all below 95%. Both readings must be less than 20 minutes old.
+
+Named CLI homes live under `$XDG_DATA_HOME/bowl/accounts` (normally
+`~/.local/share/bowl/accounts`), with a private directory per profile. Their sessions
+and sign-ins survive widget upgrades. Each profile has its own usage cache.
+
 ## Requirements
 
 - Plasma 6 and Python 3, nothing else.
@@ -56,12 +78,16 @@ To update: `git pull`, `./install.sh`, then log out and back in. To remove:
 `./install.sh --uninstall`. `./dist.sh` builds `dist/bowl.plasmoid`, a file that
 installs offline.
 
+With the packaged widget, run `kpackagetool6 -t Plasma/Applet -i bowl.plasmoid` for
+a first installation or use `-u bowl.plasmoid` to upgrade. After an upgrade, log out
+and back in to reload the widget.
+
 ## How the usage is measured
 
 | Agent | Limits | Tokens |
 |---|---|---|
 | Claude Code | The 5-hour and 7-day windows of Claude Code's `/usage`, and a model's own window when there is one (in the tooltip of the matching bar) | Claude Code's transcripts, in `~/.claude/projects`, cache reads excluded |
-| Codex | The windows Codex records in its sessions, when your plan reports them. When a session hits the limit, the date it comes back | Codex's sessions, in `~/.codex/sessions` |
+| Codex | The current account's quota windows, read through `codex app-server`. Session records also provide limits and reset times when the live check is unavailable | Codex's sessions, in `~/.codex/sessions` |
 | OpenCode | None | OpenCode's database, and today's cost |
 
 Claude's windows come from Anthropic, the way Claude Code's `/usage` gets them, with the
@@ -73,11 +99,17 @@ Only Claude Code renews its sign-in, when it runs. If it has lapsed, the last wi
 on show, and the refresh button sends a minimal request to Haiku instead (about 700
 tokens, with no session saved), which renews it.
 
+Bowl asks Codex for the account quota every 5 minutes during local activity and every
+15 minutes otherwise. The refresh button checks on demand. The widget uses the newest
+quota observation from the account check or a local session.
+
 ## Privacy
 
-Bowl reads local files and opens the agents' tools. By itself, it only sends Claude
-Code's sign-in to Anthropic to read your windows, plus the Haiku request above when you
-ask for it. Its state lives in `~/.cache/bowl`, readable by you only.
+Bowl reads local files and opens the agents' tools. It sends Claude Code's sign-in to
+Anthropic to read your windows, plus the Haiku request above when you ask for it.
+For Codex, the installed CLI contacts OpenAI using its own sign-in to read rate limits.
+Its quota check does not start a conversation. Bowl keeps its state in `~/.cache/bowl`,
+readable by you only.
 
 ## Limits
 

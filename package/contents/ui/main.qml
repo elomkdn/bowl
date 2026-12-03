@@ -1,4 +1,5 @@
 import QtQuick
+import "Accounts.js" as Accounts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
@@ -7,8 +8,8 @@ import org.kde.kirigami as Kirigami
 PlasmoidItem {
     id: root
 
-    readonly property string backend: "python3 '"
-        + decodeURIComponent(Qt.resolvedUrl("../code/bowl_backend.py").toString().replace("file://", "")) + "'"
+    readonly property string backend: "python3 " + shellQuote(
+        decodeURIComponent(Qt.resolvedUrl("../code/bowl_backend.py").toString().replace("file://", "")))
 
     // Quotas and statistics of every agent, refreshed from the backend
     property var agents: ({})
@@ -27,7 +28,7 @@ PlasmoidItem {
     readonly property string agent: installedAgents.indexOf(Plasmoid.configuration.agent) >= 0
         ? Plasmoid.configuration.agent : (installedAgents[0] || "claude")
     readonly property string agentName: agentNames[agent]
-    readonly property var current: agents[agent] || ({})
+    readonly property var current: selectedAccount(agent)
     readonly property var windows: current.windows || []
     readonly property var days: current.days || [0, 0, 0, 0, 0, 0, 0]
     readonly property bool hasQuota: windows.length > 0
@@ -64,7 +65,7 @@ PlasmoidItem {
 
     preferredRepresentation: compactRepresentation
     compactRepresentation: CompactView { app: root }
-    fullRepresentation: FullView { app: root }
+    fullRepresentation: PopupView { app: root }
     switchWidth: Kirigami.Units.gridUnit * 16
     switchHeight: Kirigami.Units.gridUnit * 16
     Plasmoid.status: limited ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
@@ -163,21 +164,69 @@ PlasmoidItem {
             try { data = JSON.parse(out) } catch (e) { return }
             agents = data.agents || {}
             now = data.now
+            for (const provider of ["claude", "codex"]) considerSwitch(provider)
         })
     }
     function refreshNow() {
-        if (agent !== "claude") {  // only Claude's quota can be measured on demand
+        if (refreshing) return
+        if (agent === "opencode") {
             loadUsage()
             return
         }
         refreshing = true
-        exec.run(backend + " refresh --force", () => {
+        const command = agent === "codex" ? " refresh-codex --force" : " refresh --force"
+        exec.run(profileCommand(agent, current.id) + command, () => {
             refreshing = false
             loadUsage()
         })
     }
     function shellQuote(text) {
         return "'" + text.split("'").join("'\\''") + "'"
+    }
+    function selectedAccount(provider) {
+        const data = agents[provider] || {}
+        const id = provider === "claude" ? Plasmoid.configuration.claudeAccount : Plasmoid.configuration.codexAccount
+        return (data.accounts || []).find(a => a.id === id && !a.pending) || (data.accounts || [])[0] || data
+    }
+    function selectAccount(provider, id) {
+        if (provider === "claude") Plasmoid.configuration.claudeAccount = id
+        if (provider === "codex") Plasmoid.configuration.codexAccount = id
+    }
+    function autoSwitch(provider) {
+        return provider === "claude" ? Plasmoid.configuration.claudeAutoSwitch : Plasmoid.configuration.codexAutoSwitch
+    }
+    function setAutoSwitch(provider, value) {
+        if (provider === "claude") Plasmoid.configuration.claudeAutoSwitch = value
+        else Plasmoid.configuration.codexAutoSwitch = value
+        considerSwitch(provider)
+    }
+    function considerSwitch(provider) {
+        if (!autoSwitch(provider)) return
+        const next = Accounts.nextAccount(agents[provider]?.accounts || [], selectedAccount(provider), now)
+        if (next) selectAccount(provider, next.id)
+    }
+    function profileCommand(provider, id) {
+        return id && id !== "default" ? backend + " --profile " + shellQuote(provider) + " " + shellQuote(id) : backend
+    }
+    property bool accountBusy: false
+    property string accountError: ""
+    function manageAccount(action, provider, id, name) {
+        if (accountBusy) return
+        accountBusy = true
+        accountError = ""
+        const notice = i18n("Sign-in failed. Press Enter to close this window.")
+        let command
+        if (action === "add")
+            command = backend + " account-add " + shellQuote(provider) + " " + shellQuote(name) + " " + shellQuote(notice)
+        else if (action === "rename")
+            command = backend + " account-rename " + shellQuote(provider) + " " + shellQuote(id) + " " + shellQuote(name)
+        else
+            command = profileCommand(provider, id) + " account-login " + shellQuote(provider) + " " + shellQuote(notice)
+        exec.run(command, (out, err, code) => {
+            accountBusy = false
+            if (code !== 0) accountError = i18n("Could not update the account. Check the name and your terminal.")
+            loadUsage()
+        })
     }
     function launchErrorText(code, name) {
         switch (code) {
@@ -196,7 +245,7 @@ PlasmoidItem {
         const notice = i18n("%1 stopped with an error. Press Enter to close this window.", name)
         launchError = ""
         expanded = false
-        exec.run(backend + " terminal " + agent + " " + shellQuote(target) + " " + shellQuote(session || "") + " " + shellQuote(notice), (out, err, code) => {
+        exec.run(profileCommand(agent, current.id) + " terminal " + agent + " " + shellQuote(target) + " " + shellQuote(session || "") + " " + shellQuote(notice), (out, err, code) => {
             if (code === 0) return
             launchError = launchErrorText(err.trim(), name)
             expanded = true
