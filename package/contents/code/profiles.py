@@ -1,8 +1,11 @@
 """Bowl-managed CLI homes. The default profile always uses the user's existing CLI home."""
+from contextlib import contextmanager
+import fcntl
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import uuid
 
 ROOT = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "bowl/accounts"
@@ -41,6 +44,38 @@ def rename(agent, profile, name):
     temp = path / (uuid.uuid4().hex + ".tmp")
     temp.write_text(json.dumps(name))
     temp.replace(path / "name.json")
+
+
+@contextmanager
+def profile_change(path):
+    # Serialize cancellation with the terminal finishing sign-in.
+    directory = os.open(path.parent, os.O_DIRECTORY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(directory)
+
+
+def finish_login(agent, profile):
+    path = profile_dir(agent, profile)
+    with profile_change(path):
+        if not (path / "name.json").is_file():
+            return False
+        (path / "ready").touch(mode=0o600)
+        return True
+
+
+def cancel(agent, profile):
+    path = profile_dir(agent, profile)
+    with profile_change(path):
+        if (path / "ready").exists():
+            raise ValueError("already signed in")
+        if not (path / "name.json").is_file():
+            return
+        discarded = path.with_name(".cancelled-" + uuid.uuid4().hex)
+        path.rename(discarded)
+    shutil.rmtree(discarded)
 
 
 def accounts(agent):

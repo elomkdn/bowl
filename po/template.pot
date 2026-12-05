@@ -2,47 +2,43 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
-#: package/contents/ui/FullView.qml:25
+#: package/contents/ui/FullView.qml:23
 #, kde-format
 msgid "Out of quota around %1 at this pace"
 msgstr ""
 
-#: package/contents/ui/FullView.qml:29
+#: package/contents/ui/FullView.qml:27
 #, kde-format
 msgid "%1 tokens today"
 msgstr ""
 
-#: package/contents/ui/FullView.qml:32
+#: package/contents/ui/FullView.qml:30
 #, kde-format
 msgid "No known limit · %1"
 msgstr ""
 
-#: package/contents/ui/FullView.qml:120 package/contents/ui/Subscriptions.qml:73
+#: package/contents/ui/FullView.qml:60 package/contents/ui/Subscriptions.qml:74
 msgid "Default account"
 msgstr ""
 
-#: package/contents/ui/FullView.qml:185
+#: package/contents/ui/FullView.qml:125
 msgid "Recent projects"
 msgstr ""
 
-#: package/contents/ui/FullView.qml:209
+#: package/contents/ui/FullView.qml:149
 msgid "Resume the last session"
 msgstr ""
 
-#: package/contents/ui/FullView.qml:228 package/contents/ui/main.qml:103
+#: package/contents/ui/FullView.qml:168 package/contents/ui/main.qml:103
 msgid "Refresh usage"
 msgstr ""
 
-#: package/contents/ui/FullView.qml:237 package/contents/ui/main.qml:93
+#: package/contents/ui/FullView.qml:177 package/contents/ui/main.qml:93
 #, kde-format
 msgid "Open %1 in the home folder"
 msgstr ""
 
-#: package/contents/ui/PopupView.qml:20
-msgid "Agents"
-msgstr ""
-
-#: package/contents/ui/PopupView.qml:21
+#: package/contents/ui/PopupView.qml:43
 msgid "Subscriptions"
 msgstr ""
 
@@ -50,54 +46,58 @@ msgstr ""
 msgid "No subscription or provider usage found."
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:63
+#: package/contents/ui/Subscriptions.qml:64
 msgid "Add account"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:88
+#: package/contents/ui/Subscriptions.qml:89
 msgid "Rename account"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:96 package/contents/ui/Subscriptions.qml:172
+#: package/contents/ui/Subscriptions.qml:98 package/contents/ui/Subscriptions.qml:186
 msgid "Sign in"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:106
+#: package/contents/ui/Subscriptions.qml:108
 msgid "Awaiting sign-in"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:108
+#: package/contents/ui/Subscriptions.qml:110
 #, kde-format
 msgid "%1 credits"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:114
+#: package/contents/ui/Subscriptions.qml:118
+msgid "Cancel account setup"
+msgstr ""
+
+#: package/contents/ui/Subscriptions.qml:128
 msgid "No quota reported"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:134
+#: package/contents/ui/Subscriptions.qml:148
 #, kde-format
 msgid "Switch accounts at 95% usage"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:142
+#: package/contents/ui/Subscriptions.qml:156
 msgid "Provider usage via OpenCode today"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:150
+#: package/contents/ui/Subscriptions.qml:164
 #, kde-format
 msgid "%1 · %2 tokens · %3 USD"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:165
+#: package/contents/ui/Subscriptions.qml:179
 msgid "Account name"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:172
+#: package/contents/ui/Subscriptions.qml:186
 msgid "Save"
 msgstr ""
 
-#: package/contents/ui/Subscriptions.qml:178
+#: package/contents/ui/Subscriptions.qml:192
 msgid "Cancel"
 msgstr ""
 
@@ -177,24 +177,24 @@ msgstr ""
 msgid "Sign-in failed. Press Enter to close this window."
 msgstr ""
 
-#: package/contents/ui/main.qml:227
+#: package/contents/ui/main.qml:229
 msgid "Could not update the account. Check the name and your terminal."
 msgstr ""
 
-#: package/contents/ui/main.qml:233
+#: package/contents/ui/main.qml:235
 #, kde-format
 msgid "%1 could not be found."
 msgstr ""
 
-#: package/contents/ui/main.qml:234
+#: package/contents/ui/main.qml:236
 msgid "This folder no longer exists."
 msgstr ""
 
-#: package/contents/ui/main.qml:235
+#: package/contents/ui/main.qml:237
 msgid "Could not open a terminal."
 msgstr ""
 
-#: package/contents/ui/main.qml:245
+#: package/contents/ui/main.qml:247
 #, kde-format
 msgid "%1 stopped with an error. Press Enter to close this window."
 msgstr ""

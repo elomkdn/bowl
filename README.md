@@ -18,8 +18,7 @@ panel, and watch its bowl empty as your subscription quota goes.
 
   ![The fish at rest, while an agent is at work, under the mouse, with a quarter left, asleep, and at the limit](preview/moods.png)
 - **The popup**, on click:
-  - a tab for each agent installed, which also picks the agent that opens. Drag a tab to
-    change the order;
+  - one row with the installed agents and an account icon that opens Subscriptions;
   - the agent's recent projects, to start a new session in one or resume its last one
     (the right-click menu lists them too);
   - the agent's limit windows, in the colors of the water, each with a tick for how much of the window has gone by.
@@ -41,7 +40,7 @@ do not identify which subscription account was billed.
 
 **Default account** uses your existing CLI home. **Add account** opens the provider's
 own sign-in in your KDE terminal. A named account becomes selectable after sign-in
-succeeds and the widget refreshes. You can retry sign-in or rename a named account.
+succeeds and the widget refreshes. You can retry sign-in, cancel an unfinished account setup, or rename a named account.
 Selecting an account changes the fish, the recent projects, and the account used for
 sessions opened from this widget. Other terminals and already running sessions keep
 their account.
@@ -62,7 +61,7 @@ and sign-ins survive widget upgrades. Each profile has its own usage cache.
   - [Codex](https://github.com/openai/codex), with a ChatGPT account;
   - [OpenCode](https://opencode.ai).
 
-  Only the installed ones get a tab.
+  Only installed agents appear in the popup.
 
 ## Install
 

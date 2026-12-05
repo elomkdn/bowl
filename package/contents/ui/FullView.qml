@@ -12,8 +12,6 @@ ColumnLayout {
 
     readonly property int popupWidth: Kirigami.Units.gridUnit * 18
     readonly property int maxDay: Math.max.apply(null, app.days.concat([1]))
-    property int draggedTab: -1
-    property int dropTab: -1
     readonly property string paceWarning: {
         const w = app.mainWindow
         const used = app.usedMain
@@ -48,16 +46,6 @@ ColumnLayout {
         return String(n)
     }
 
-    function selectCurrentTab() {
-        agentBar.currentIndex = app.installedAgents.indexOf(app.agent)
-    }
-
-    Connections {
-        target: full.app
-        function onAgentChanged() { full.selectCurrentTab() }
-        function onInstalledAgentsChanged() { Qt.callLater(full.selectCurrentTab) }
-    }
-
     // ---- What could not be opened ----
     PC3.Label {
         visible: full.app.launchError !== ""
@@ -65,54 +53,6 @@ ColumnLayout {
         color: Kirigami.Theme.negativeTextColor
         wrapMode: Text.Wrap
         Layout.fillWidth: true
-    }
-
-    // ---- Agent switch: a tab can be dragged to another place ----
-    PC3.TabBar {
-        id: agentBar
-        visible: full.app.installedAgents.length > 1
-        Layout.fillWidth: true
-        currentIndex: full.app.installedAgents.indexOf(full.app.agent)
-
-        Repeater {
-            model: full.app.installedAgents
-            PC3.TabButton {
-                id: tab
-                required property string modelData
-                required property int index
-                text: full.app.agentNames[modelData]
-                opacity: full.draggedTab === index ? 0.5 : 1
-                onClicked: full.app.setAgent(modelData)
-
-                DragHandler {
-                    target: null
-                    yAxis.enabled: false
-                    onCentroidChanged: {
-                        if (!active) return
-                        const x = agentBar.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y).x
-                        const count = full.app.installedAgents.length
-                        full.dropTab = Math.max(0, Math.min(count - 1, Math.floor(x / agentBar.width * count)))
-                    }
-                    onActiveChanged: {
-                        if (active) {
-                            full.draggedTab = tab.index
-                            full.dropTab = tab.index
-                        } else {
-                            // later: moving the tab destroys this handler
-                            if (full.dropTab !== full.draggedTab) Qt.callLater(full.app.moveAgent, tab.modelData, full.dropTab)
-                            full.draggedTab = -1
-                        }
-                    }
-                }
-                Rectangle {  // where the tab would land
-                    visible: full.draggedTab >= 0 && full.dropTab === tab.index && full.draggedTab !== tab.index
-                    x: full.dropTab > full.draggedTab ? parent.width - width : 0
-                    width: 2
-                    height: parent.height
-                    color: Kirigami.Theme.highlightColor
-                }
-            }
-        }
     }
 
     PC3.Label {

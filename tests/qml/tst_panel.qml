@@ -13,9 +13,9 @@ TestCase {
     function i18nc(c,s) { return s }
     QtObject {
         id: fixture
-        property var agents: ({claude: {installed:true,accounts:[{id:"default",label:"Personal",windows:[]},{id:"123",label:"Work",windows:[]}]}, opencode: {providers:{openai:{tokens:4,cost:0.1}}}})
+        property var agents: ({claude: {installed:true,accounts:[{id:"default",label:"Personal",windows:[]},{id:"123",label:"Work",windows:[]},{id:"456",label:"Pending",pending:true,windows:[]}]}, opencode: {providers:{openai:{tokens:4,cost:0.1}}}})
         property var installedAgents: ["claude"]
-        property var agentNames: ({claude:"Claude"})
+        property var agentNames: ({claude:"Claude",codex:"Codex",opencode:"OpenCode"})
         property string agent: "claude"
         property var projects: []
         property var windows: []
@@ -29,14 +29,15 @@ TestCase {
         property string accountError: ""
         property bool accountBusy: false
         property bool refreshing: false
-        property string agentName: "Claude"
+        readonly property string agentName: agentNames[agent]
+        function setAgent(id) { agent=id }
         property string selected: "default"
         property string action: ""
         function selectedAccount(p) { return {id:selected} }
         function selectAccount(p,id) { selected=id }
         function autoSwitch(p) { return false }
         function setAutoSwitch(p,on) {}
-        function manageAccount(act,p,id,name) { action=act+" "+p+" "+name }
+        function manageAccount(act,p,id,name) { action=act+" "+p+" "+id }
     }
     Widget.PopupView { id: panel; app: fixture; width: 360; height: implicitHeight }
     function withText(root, text) {
@@ -46,6 +47,21 @@ TestCase {
             if (found) return found
         }
         return null
+    }
+    function test_agentNavigation() {
+        fixture.installedAgents = ["codex", "opencode"]
+        fixture.agent = "codex"
+        tryVerify(() => withText(panel, "OpenCode") !== null)
+        withText(panel, "OpenCode").click()
+        compare(fixture.agent, "opencode")
+        withText(panel, "Subscriptions").click()
+        verify(panel.showingSubscriptions)
+        verify(!withText(panel, "OpenCode").checked)
+        withText(panel, "OpenCode").click()
+        verify(!panel.showingSubscriptions)
+        verify(withText(panel, "OpenCode").checked)
+        fixture.installedAgents = ["claude"]
+        fixture.agent = "claude"
     }
     function test_plasmoidEntryPoint() {
         const component = Qt.createComponent("../../package/contents/ui/main.qml")
@@ -73,6 +89,8 @@ TestCase {
         tryVerify(()=>withText(panel,"Work")!==null)
         withText(panel,"Work").click()
         compare(fixture.selected,"123")
+        withText(panel,"Cancel account setup").click()
+        compare(fixture.action,"cancel claude 456")
         withText(panel,"Add account").click()
         const subscriptions = panel.children[2]
         compare(subscriptions.editProvider,"claude")

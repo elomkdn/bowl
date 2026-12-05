@@ -84,6 +84,26 @@ else:
                 self.run_terminal()
                 self.assertEqual(json.loads((self.root / ("." + agent) / "call.json").read_text())[0], [])
 
+    def test_cancel_only_removes_unfinished_profiles(self):
+        for agent in ("claude", "codex"):
+            with self.subTest(agent=agent):
+                parent = self.root / "data/bowl/accounts" / agent
+                self.cli("account-add", agent, "Active", "failed")
+                self.run_terminal()
+                active, = parent.iterdir()
+                self.cli("account-add", agent, "Unfinished", "failed")
+                pending, = (p for p in parent.iterdir() if p != active)
+                self.cli("account-cancel", agent, pending.name)
+                self.cli("account-cancel", agent, pending.name)
+                self.run_terminal()  # The queued sign-in must also stay cancelled.
+                self.assertFalse(pending.exists())
+                for profile in (active.name, "default"):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        self.cli("account-cancel", agent, profile)
+                self.assertTrue((active / "ready").exists())
+                self.assertEqual({a["id"] for a in json.loads(self.cli("usage"))["agents"][agent]["accounts"]},
+                                 {"default", active.name})
+
     def test_cancelled_login_can_retry(self):
         (self.root / "fail").touch()
         self.cli("account-add", "codex", "Work", "failed")

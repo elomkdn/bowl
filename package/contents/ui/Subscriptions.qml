@@ -60,6 +60,7 @@ ColumnLayout {
                         }
                         PC3.ToolButton {
                             icon.name: "list-add"
+                            icon.color: Kirigami.Theme.textColor
                             text: i18n("Add account")
                             display: PC3.AbstractButton.TextBesideIcon
                             onClicked: page.edit(group.modelData, "", "")
@@ -92,7 +93,8 @@ ColumnLayout {
                                     onClicked: page.edit(group.modelData, account.modelData.id, account.label)
                                 }
                                 PC3.ToolButton {
-                                    icon.name: "system-log-in"
+                                    icon.name: "im-user"
+                                    icon.color: Kirigami.Theme.textColor
                                     text: i18n("Sign in")
                                     display: account.modelData.pending ? PC3.AbstractButton.TextBesideIcon : PC3.AbstractButton.IconOnly
                                     PC3.ToolTip.text: text
@@ -108,6 +110,18 @@ ColumnLayout {
                                         ? i18n("%1 credits", account.modelData.credits) : ""].filter(Boolean).join(" · ")
                                 textFormat: Text.PlainText
                                 font: Kirigami.Theme.smallFont
+                            }
+                            PC3.ToolButton {
+                                visible: account.modelData.pending === true
+                                enabled: !page.app.accountBusy
+                                icon.name: "dialog-cancel"
+                                text: i18n("Cancel account setup")
+                                display: PC3.AbstractButton.TextBesideIcon
+                                onClicked: {
+                                    if (page.editProvider === group.modelData && page.editId === account.modelData.id)
+                                        page.editProvider = ""
+                                    page.app.manageAccount("cancel", group.modelData, account.modelData.id, "")
+                                }
                             }
                             PC3.Label {
                                 visible: !account.modelData.pending && !(account.modelData.windows || []).length

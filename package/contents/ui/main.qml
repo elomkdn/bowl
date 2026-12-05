@@ -22,7 +22,7 @@ PlasmoidItem {
         const saved = Plasmoid.configuration.agentOrder.split(",").filter(a => knownAgents.indexOf(a) >= 0)
         return saved.concat(knownAgents.filter(a => saved.indexOf(a) < 0))
     }
-    // Through strings, so that a refresh with nothing new does not rebuild the tabs and lists
+    // Through strings, so that a refresh with nothing new does not rebuild the agent selector and lists
     readonly property string installedList: agentOrder.filter(a => agents[a] && agents[a].installed).join(",")
     readonly property var installedAgents: installedList ? installedList.split(",") : []
     readonly property string agent: installedAgents.indexOf(Plasmoid.configuration.agent) >= 0
@@ -218,6 +218,8 @@ PlasmoidItem {
         let command
         if (action === "add")
             command = backend + " account-add " + shellQuote(provider) + " " + shellQuote(name) + " " + shellQuote(notice)
+        else if (action === "cancel")
+            command = backend + " account-cancel " + shellQuote(provider) + " " + shellQuote(id)
         else if (action === "rename")
             command = backend + " account-rename " + shellQuote(provider) + " " + shellQuote(id) + " " + shellQuote(name)
         else
@@ -254,12 +256,6 @@ PlasmoidItem {
     function setAgent(id) {
         if (id !== agent) Plasmoid.configuration.agent = id
     }
-    function moveAgent(id, position) {
-        const order = installedAgents.filter(a => a !== id)
-        order.splice(position, 0, id)
-        Plasmoid.configuration.agentOrder = order.concat(knownAgents.filter(a => order.indexOf(a) < 0)).join(",")
-    }
-
     Timer {
         running: true
         repeat: true

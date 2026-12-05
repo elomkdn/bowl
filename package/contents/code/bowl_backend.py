@@ -768,7 +768,12 @@ def cmd_run(launch):
     Path(launch).unlink(missing_ok=True)
     agent, session = spec["agent"], spec["session"]
     profile = spec.get("profile", "default")
-    activate_profile(agent, profile)
+    try:
+        activate_profile(agent, profile)
+    except ValueError:
+        if spec.get("login") and not (profiles.profile_dir(agent, profile) / "name.json").exists():
+            return  # The setup was cancelled before the terminal opened.
+        raise
     CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
     command = [agent_bin(agent)]
     if spec.get("login"):
@@ -785,8 +790,8 @@ def cmd_run(launch):
         print(err)
         code = 127
     if spec.get("login") and code == 0:
-        if profile != "default":
-            (profiles.profile_dir(agent, profile) / "ready").touch(mode=0o600)
+        if profile != "default" and not profiles.finish_login(agent, profile):
+            return
         if agent == "codex":
             CODEX_QUOTA.unlink(missing_ok=True)
             CODEX_STATE.unlink(missing_ok=True)
@@ -825,6 +830,8 @@ def main():
         cmd_terminal(agent, "", "", notice, login=True)
     elif command == "account-login" and len(args) == 3 and args[1] in profiles.PROVIDERS:
         cmd_terminal(args[1], "", "", args[2], login=True)
+    elif command == "account-cancel" and len(args) == 3:
+        profiles.cancel(*args[1:])
     elif command == "account-rename" and len(args) == 4:
         profiles.rename(*args[1:])
     elif command == "refresh":
